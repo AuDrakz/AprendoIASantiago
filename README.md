@@ -3,28 +3,72 @@
 App Android desarrollada para Triskeledu SpA como proyecto del ramo
 Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC, sección 006.
 
-Los estudiantes recorren puntos turísticos de Santiago, escanean un código QR
-en cada lugar, ven una cápsula de video sobre un concepto de inteligencia
-artificial y suman puntos en un ranking.
+Los estudiantes recorren puntos turísticos de Santiago, escanean un código QR en cada
+lugar, ven una cápsula de video sobre un concepto de inteligencia artificial y suman
+puntos en un ranking. La app consume dos microservicios propios (Spring Boot) y una
+API externa de búsqueda de direcciones (Photon).
 
-## Integrantes
-- Alan Ojeda
-- Nayeli Leiva
-- Luna Cortes
+## Equipo
 
-## Tecnologías
-- Kotlin y Jetpack Compose (Material 3)
-- Arquitectura MVVM con repositorio
-- Room (SQLite) como persistencia y caché local
-- Retrofit + OkHttp para consumir la API externa y los microservicios
-- Microservicios en Spring Boot (Java 17, Maven, Spring Data JPA, H2)
-- Navigation Compose con diseño adaptable (barra inferior / riel lateral)
-- CameraX + ML Kit para escanear códigos QR
-- osmdroid para el mapa
-- Coil para mostrar las fotos de perfil y de validación
-- JUnit, MockK y coroutines-test para las pruebas; JaCoCo para la cobertura
+| Integrante | GitHub |
+| --- | --- |
+| Alan Ojeda | [@AuDrakz](https://github.com/AuDrakz) |
+| Nayeli Leiva | [@Raccxon](https://github.com/Raccxon) |
+| Luna Cortes | [@luncortes](https://github.com/luncortes) |
 
-## Estructura del proyecto
+- **Repositorio:** <https://github.com/AuDrakz/AprendoIASantiago>
+- **Tablero Trello (tareas por integrante):** [Aprendo con IA](https://trello.com/b/tqvbrXBb/mi-tablero-de-trello)
+
+![Tablero de Trello](docs/capturas/trello.png)
+
+## 1. La app
+
+Kotlin + Jetpack Compose (Material 3), arquitectura MVVM con repositorio, Room como
+caché local y Navigation Compose con diseño adaptable (barra inferior / riel lateral).
+
+| Rol | Qué puede hacer |
+| --- | --- |
+| **Cliente** | Se registra, inicia sesión, ve los puntos en lista y mapa, escanea el QR, ve la cápsula de video, toma una selfie (bonus), edita su perfil y ve el ranking. |
+| **Creador de Contenido** | Gestiona puntos de interés y sus cápsulas (crear, editar, eliminar). |
+| **Administrador** | Lo anterior, más la gestión de jugadores (editar y eliminar clientes). |
+
+**Reglas del juego**
+
+- Cada visita exige estar a **50 m o menos** del punto, medido con la ubicación del teléfono.
+- Cada punto visitado suma **10 puntos**; la selfie de validación suma **100** extra.
+- Un punto no se puede visitar dos veces con el mismo jugador.
+
+**Cuentas de prueba** (se crean al abrir la app por primera vez; el login acepta nombre, alias o correo)
+
+| Rol | Usuario | Correo | Contraseña |
+| --- | --- | --- | --- |
+| Administrador | `Admin` | <admin@aprendoia.cl> | `123` |
+| Creador de Contenido | `GenCont` | <contenido@aprendoia.cl> | `123` |
+
+**Códigos QR de los puntos iniciales:** `QR_LAMONEDA_01` (Palacio de La Moneda),
+`QR_PLAZA_02` (Plaza de Armas) y `QR_FORESTAL_03` (Parque Forestal).
+
+### Arquitectura
+
+```
+Room / Microservicios → PuntoRepository → ViewModel → estado de UI → pantalla
+```
+
+Las pantallas no hablan con la red ni con la base de datos: solo observan el estado del
+ViewModel. Room guarda una copia local y los microservicios son la fuente compartida.
+
+| ViewModel | Pantallas | Responsabilidad |
+| --- | --- | --- |
+| `PuntosViewModel` | Lista, mapa, detalle y gestión de puntos | Puntos, filtro y CRUD de puntos. Siembra y sincroniza los datos iniciales. |
+| `PerfilViewModel` | Perfil, edición y ranking | Perfil del usuario y ranking. |
+| `EscanerViewModel` | Escáner QR | Validación del QR y registro de visitas. |
+| `SesionViewModel` | Acceso, registro y gestión de jugadores | Sesión, registro y CRUD de jugadores. |
+
+Cada ViewModel expone un `EstadoRed` con el estado de carga y el último error de red
+(sin conexión, tiempo agotado, conflicto, servicio no disponible, etc.).
+
+### Estructura del repositorio
+
 ```
 AprendoIASantiago/
 ├── app/src/main/java/com/aprendoiasantiago/
@@ -35,9 +79,9 @@ AprendoIASantiago/
 │   ├── viewmodel/      ViewModels y estados de la UI
 │   ├── navigation/     Rutas y navegación
 │   ├── service/        Servicio de ubicación GPS
-│   ├── util/           Utilidades (validaciones, seguridad, errores de red)
+│   ├── util/           Validaciones, seguridad y errores de red
 │   └── ui/             Pantallas, componentes y tema
-├── app/src/test/       Pruebas unitarias de la app
+├── app/src/test/       Pruebas unitarias de la app (MockK + coroutines-test)
 ├── backend/
 │   ├── ms-puntos/      Microservicio de puntos de interés (puerto 8081)
 │   └── ms-jugadores/   Microservicio de jugadores, visitas y ranking (puerto 8082)
@@ -45,18 +89,140 @@ AprendoIASantiago/
 └── docs/capturas/      Capturas de la documentación
 ```
 
-## Arquitectura
-El flujo de datos de la app es:
-Room / Microservicios → Repositorio → ViewModel → estado de UI → pantalla.
-Las pantallas no hablan con la red ni con la base de datos, solo observan el
-estado del ViewModel. Room funciona como caché local y los microservicios son
-la fuente de datos compartida.
+## 2. Microservicios (Spring Boot)
 
-| ViewModel | Pantallas | Responsabilidad |
-|---|---|---|
-| `PuntosViewModel` | Lista, mapa, detalle y gestión de puntos | Puntos, filtro y CRUD de puntos. Es el único que siembra y sincroniza los datos iniciales. |
-| `PerfilViewModel` | Perfil, edición y ranking | Perfil del usuario y ranking. |
-| `EscanerViewModel` | Escáner QR | Validación del QR y registro de visitas. |
-| `SesionViewModel` | Acceso, registro y gestión de jugadores | Sesión, registro y CRUD de jugadores. |
+Java 17, Spring Boot 3.5, Maven, Spring Data JPA y H2 en archivo. Cada microservicio
+tiene su propia base de datos y se despliega por separado.
 
-Cada ViewModel expone un `EstadoRed` con el estado de carga y
+| Microservicio | Puerto | Responsabilidad |
+| --- | --- | --- |
+| `ms-puntos` | 8081 | Catálogo de puntos de interés (CRUD) |
+| `ms-jugadores` | 8082 | Jugadores, visitas y ranking. Consulta a `ms-puntos` la recompensa de cada punto. |
+
+**Ejecutar** (desde la carpeta `backend/`, requiere JDK 17+ y Maven; en dos terminales distintas):
+
+```bash
+cd ms-puntos    && mvn spring-boot:run     # http://localhost:8081
+cd ms-jugadores && mvn spring-boot:run     # http://localhost:8082
+```
+
+Para registrar visitas deben estar corriendo **ambos** servicios.
+
+**Endpoints principales**
+
+| Servicio | Método y ruta | Descripción | Respuestas |
+| --- | --- | --- | --- |
+| ms-puntos | `GET /api/puntos` · `GET /api/puntos/{id}` | Listar / obtener | 200, 404 |
+| ms-puntos | `POST /api/puntos` · `PUT /api/puntos/{id}` | Crear / actualizar | 200-201, 400, 404, 409 (QR repetido) |
+| ms-puntos | `DELETE /api/puntos/{id}` | Eliminar | 204, 404 |
+| ms-jugadores | `GET/POST /api/jugadores` · `GET/PUT/DELETE /api/jugadores/{id}` | CRUD de jugadores | 200, 201, 204, 400, 404, 409 |
+| ms-jugadores | `POST /api/jugadores/{id}/visitas` | Registra visita (`{"puntoId": 1}`) y suma puntos | 201, 404, 409 (ya visitado), 503 (ms-puntos caído) |
+| ms-jugadores | `GET /api/ranking` | Ranking ordenado por puntos | 200 |
+
+Los errores siempre son JSON: `{ "estado": 400, "mensaje": "...", "detalles": ["campo: motivo"] }`.
+La documentación completa de endpoints y las decisiones de diseño están en [`backend/README.md`](backend/README.md).
+
+## 3. Integración de la app con los microservicios (CRUD)
+
+La app usa **Retrofit + OkHttp + Gson** (`data/remote/`). El repositorio coordina los
+microservicios con Room:
+
+| Acción en la app | Llamada | Qué pasa en Room |
+| --- | --- | --- |
+| Registrar jugador | `POST /api/jugadores` | Guarda el perfil con el mismo id que devolvió el backend y abre la sesión. |
+| Editar perfil / jugador | `PUT /api/jugadores/{id}` | Actualiza el perfil local. Un 409 se muestra como "correo ya usado". |
+| Eliminar jugador | `DELETE /api/jugadores/{id}` | Borra el jugador, sus visitas y sus fotos. |
+| Crear / editar punto | `POST` / `PUT /api/puntos` | Guarda el punto sin perder las visitas locales. Un 409 se muestra como "QR repetido". |
+| Eliminar punto | `DELETE /api/puntos/{id}` | Borra el punto, sus visitas y sus selfies. |
+| Abrir la app | `GET /api/puntos` y `GET /api/ranking` | Sincroniza la caché local. |
+| Escanear un QR válido | `POST /api/jugadores/{id}/visitas` | Guarda la visita local y refresca el ranking. Si el backend no responde, la visita local se mantiene. |
+
+Las URL base salen de `BuildConfig` (`app/build.gradle.kts`): `10.0.2.2` en el emulador.
+Para un teléfono físico, agrega en `local.properties` (archivo que no se sube a git):
+
+```properties
+backend.host=192.168.1.50
+```
+
+con la IP del PC en la misma red wifi.
+
+## 4. API externa con Retrofit (Photon)
+
+Al crear o editar un punto en **Gestión de puntos**, el campo de dirección busca lugares
+y calles de Chile mientras se escribe, usando la API pública de
+[Photon](https://photon.komoot.io/) (datos de OpenStreetMap) a través de la interfaz
+`RetrofitService`. Al elegir una sugerencia se completan las coordenadas del punto.
+Los resultados fuera de Chile se descartan y, si la red falla, la lista queda vacía en
+vez de cerrar la app.
+
+![API externa Photon en la pantalla de gestión de puntos](docs/capturas/api-externa-photon.png)
+
+## 5. Pruebas y cobertura
+
+| Componente | Herramientas | Cobertura medida |
+| --- | --- | --- |
+| App (ViewModels, repositorio, API externa, mappers y utilidades) | JUnit 4, MockK, kotlinx-coroutines-test, JaCoCo | **99,7 % de líneas**, 96,7 % de instrucciones, 92,9 % de ramas |
+| `ms-puntos` | JUnit 5, Mockito, MockMvc, JaCoCo | 84,3 % de instrucciones |
+| `ms-jugadores` | JUnit 5, Mockito, MockMvc, `MockRestServiceServer`, JaCoCo | 86,5 % de instrucciones |
+
+La cobertura de la app excluye las pantallas Compose, la navegación, el servicio de GPS,
+`MainActivity`, `ArchivosFoto`, `AppDatabase` y `UserPreferencesRepository` (ver
+`jacocoTestReport` en `app/build.gradle.kts`): se mide la lógica de ViewModels, repositorio,
+red y utilidades.
+
+**Ejecutar**
+
+```bash
+# App (desde la raíz; en PowerShell usar .\gradlew)
+gradlew testDebugUnitTest jacocoTestReport
+# Reporte: app/build/reports/jacoco/jacocoTestReport/html/index.html
+
+# Backend (en cada carpeta de microservicio)
+mvn test
+# Reporte: target/site/jacoco/index.html
+```
+
+![Reporte de cobertura JaCoCo de la app](docs/capturas/cobertura-app.png)
+
+## 6. APK firmado
+
+- **APK:** [`release/AprendoIASantiago-release.apk`](release/AprendoIASantiago-release.apk)
+- **Keystore:** `app/aprendoia-release.jks` (alias `aprendoia`, RSA 2048 bits, válido hasta 2054).
+- **Configuración de firma:** bloque `signingConfigs` de `app/build.gradle.kts`. Si el `.jks`
+  no está en `app/`, el build `release` sale sin firmar en vez de fallar.
+
+Las credenciales del keystore están en el repositorio solo porque es un trabajo académico;
+no se deben reutilizar en una app real.
+
+**Generar de nuevo**
+
+```bash
+keytool -genkeypair -v -keystore app/aprendoia-release.jks -alias aprendoia -keyalg RSA -keysize 2048 -validity 10000
+gradlew assembleRelease
+# APK: app/build/outputs/apk/release/app-release.apk
+```
+
+**Verificar la firma**
+
+```bash
+apksigner verify --verbose release/AprendoIASantiago-release.apk
+```
+
+![Verificación del APK firmado](docs/capturas/apk-firmado.png)
+
+![Contenido del keystore](docs/capturas/jks.png)
+
+## 7. Cómo probar el proyecto completo
+
+1. Levantar `ms-puntos` y `ms-jugadores` (sección 2).
+2. Abrir el proyecto en Android Studio y ejecutarlo en un emulador (o instalar el APK de `release/`).
+3. Iniciar sesión como Cliente (o registrarse) y escanear `QR_LAMONEDA_01`. El emulador debe
+   tener la ubicación simulada a menos de 50 m del punto.
+4. Comprobar los puntos del jugador en el backend: `GET http://localhost:8082/api/ranking`.
+
+## 8. Gestión del proyecto
+
+- **GitHub:** flujo con ramas `feature/*` y pull request a `master`. Commits pequeños con
+  prefijos `feat`, `test`, `build` y `docs`.
+- **Trello:** tablero con las tareas repartidas por integrante, enlazado al inicio de este
+  documento.
