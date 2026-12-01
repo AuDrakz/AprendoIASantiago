@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountBox
@@ -22,12 +23,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -43,21 +46,25 @@ import com.aprendoiasantiago.ui.components.BarraInferiorFlotante
 import com.aprendoiasantiago.ui.components.IconoQr
 import com.aprendoiasantiago.ui.components.ItemBarraFlotante
 import com.aprendoiasantiago.ui.screens.BienvenidaScreen
+import com.aprendoiasantiago.ui.screens.CampanaNotificaciones
 import com.aprendoiasantiago.ui.screens.DetalleVideoScreen
 import com.aprendoiasantiago.ui.screens.EditarPerfilScreen
 import com.aprendoiasantiago.ui.screens.GestionJugadoresScreen
 import com.aprendoiasantiago.ui.screens.GestionPuntosScreen
 import com.aprendoiasantiago.ui.screens.ListaPuntosScreen
 import com.aprendoiasantiago.ui.screens.MapaScreen
+import com.aprendoiasantiago.ui.screens.NotificacionesScreen
 import com.aprendoiasantiago.ui.screens.PerfilRankingScreen
 import com.aprendoiasantiago.ui.screens.QrScannerScreen
 import com.aprendoiasantiago.ui.screens.RegistroJugadorScreen
 import com.aprendoiasantiago.ui.screens.SeleccionJugadorScreen
 import com.aprendoiasantiago.viewmodel.EscanerViewModel
 import com.aprendoiasantiago.viewmodel.EstadoSesion
+import com.aprendoiasantiago.viewmodel.NotificacionesViewModel
 import com.aprendoiasantiago.viewmodel.PerfilViewModel
 import com.aprendoiasantiago.viewmodel.PuntosViewModel
 import com.aprendoiasantiago.viewmodel.SesionViewModel
+import kotlinx.coroutines.delay
 
 private data class ItemBarra(
     val screen: Screen,
@@ -113,7 +120,6 @@ private val itemsAdministrador = listOf(
     )
 )
 
-/** Creador de contenido: gestiona las cápsulas de video. */
 /**
  * Creador de contenido: gestiona las cápsulas de video y además juega como
  * cualquier cliente (lista de puntos con totales/visitados/pendientes y escáner QR).
@@ -164,6 +170,7 @@ fun AppNavigation(
     perfilViewModel: PerfilViewModel,
     escanerViewModel: EscanerViewModel,
     sesionViewModel: SesionViewModel,
+    notificacionesViewModel: NotificacionesViewModel,
     userPreferencesRepository: UserPreferencesRepository,
     windowSizeClass: WindowSizeClass
 ) {
@@ -193,6 +200,7 @@ fun AppNavigation(
                     perfilViewModel = perfilViewModel,
                     escanerViewModel = escanerViewModel,
                     sesionViewModel = sesionViewModel,
+                    notificacionesViewModel = notificacionesViewModel,
                     userPreferencesRepository = userPreferencesRepository,
                     windowSizeClass = windowSizeClass
                 )
@@ -237,6 +245,7 @@ private fun NavegacionPrincipal(
     perfilViewModel: PerfilViewModel,
     escanerViewModel: EscanerViewModel,
     sesionViewModel: SesionViewModel,
+    notificacionesViewModel: NotificacionesViewModel,
     userPreferencesRepository: UserPreferencesRepository,
     windowSizeClass: WindowSizeClass
 ) {
@@ -245,6 +254,14 @@ private fun NavegacionPrincipal(
 
     val entradaActual by navController.currentBackStackEntryAsState()
     val rutaActual = entradaActual?.destination?.route
+
+    val noLeidas by notificacionesViewModel.noLeidas.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        while (true) {
+            notificacionesViewModel.cargar()
+            delay(30_000)
+        }
+    }
 
     val irAPestana: (String) -> Unit = { ruta ->
         navController.navigate(ruta) {
@@ -257,16 +274,33 @@ private fun NavegacionPrincipal(
     }
 
     val navHost: @Composable (Modifier) -> Unit = { modifier ->
-        AppNavHost(
-            navController = navController,
-            rol = rol,
-            puntosViewModel = puntosViewModel,
-            perfilViewModel = perfilViewModel,
-            escanerViewModel = escanerViewModel,
-            sesionViewModel = sesionViewModel,
-            userPreferencesRepository = userPreferencesRepository,
-            modifier = modifier
-        )
+        Box(modifier) {
+            AppNavHost(
+                navController = navController,
+                rol = rol,
+                puntosViewModel = puntosViewModel,
+                perfilViewModel = perfilViewModel,
+                escanerViewModel = escanerViewModel,
+                sesionViewModel = sesionViewModel,
+                notificacionesViewModel = notificacionesViewModel,
+                userPreferencesRepository = userPreferencesRepository,
+                modifier = Modifier.fillMaxSize()
+            )
+            if (rutaActual != Screen.Notificaciones.route) {
+                CampanaNotificaciones(
+                    noLeidas = noLeidas,
+                    onClick = {
+                        navController.navigate(Screen.Notificaciones.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(top = 8.dp, end = 8.dp)
+                )
+            }
+        }
     }
 
     if (windowSizeClass.widthSizeClass == WindowWidthSizeClass.Expanded) {
@@ -329,6 +363,7 @@ private fun AppNavHost(
     perfilViewModel: PerfilViewModel,
     escanerViewModel: EscanerViewModel,
     sesionViewModel: SesionViewModel,
+    notificacionesViewModel: NotificacionesViewModel,
     userPreferencesRepository: UserPreferencesRepository,
     modifier: Modifier
 ) {
@@ -416,6 +451,16 @@ private fun AppNavHost(
                 onSelfie = {
                     // La pantalla debe gestionar la ruta de la selfie
                     // si el callback está declarado como () -> Unit.
+                }
+            )
+        }
+
+        composable(Screen.Notificaciones.route) {
+            NotificacionesScreen(
+                viewModel = notificacionesViewModel,
+                esAdmin = rol == Rol.ADMINISTRADOR,
+                onVolver = {
+                    navController.popBackStack()
                 }
             )
         }

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_titulo">Notificaciones</string>
+    <string name="notif_volver">Volver</string>
+    <string name="notif_vacio">No tienes notificaciones</string>
+    <string name="notif_marcar_todas">Marcar todas</string>
+    <string name="notif_enviar">Enviar aviso</string>
+    <string name="notif_nuevo_titulo">Nuevo aviso</string>
+    <string name="notif_tipo">Tipo</string>
+    <string name="notif_audiencia">Destinatarios</string>
+    <string name="notif_elegir_jugador">Elige el jugador</string>
+    <string name="notif_campo_titulo">Título</string>
+    <string name="notif_campo_mensaje">Mensaje</string>
+    <string name="notif_enviado">Aviso enviado</string>
+    <string name="tipo_anuncio">Anuncio</string>
+    <string name="tipo_alerta">Alerta</string>
+    <string name="tipo_mensaje">Mensaje</string>
+    <string name="aud_todos">Todos</string>
+    <string name="aud_clientes">Clientes</string>
+    <string name="aud_creadores">Creadores</string>
+    <string name="aud_admins">Admins</string>
+    <string name="aud_individual">Un jugador</string>
+    <string name="notif_propia">Enviado por ti</string>
+    <string name="notif_eliminar_titulo">¿Eliminar aviso?</string>
+    <string name="notif_eliminar_texto">Se eliminará para todos los destinatarios. No se puede deshacer.</string>
+</resources>
