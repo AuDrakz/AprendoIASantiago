@@ -14,6 +14,7 @@ class AprendoIaViewModelFactory(
         modelClass.isAssignableFrom(PerfilViewModel::class.java) -> PerfilViewModel(repositorio)
         modelClass.isAssignableFrom(EscanerViewModel::class.java) -> EscanerViewModel(repositorio)
         modelClass.isAssignableFrom(SesionViewModel::class.java) -> SesionViewModel(repositorio)
+        modelClass.isAssignableFrom(NotificacionesViewModel::class.java) -> NotificacionesViewModel(repositorio)
         else -> throw IllegalArgumentException("ViewModel desconocido: ${modelClass.name}")
     } as T
 }

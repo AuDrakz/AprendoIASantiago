@@ -23,6 +23,7 @@ import com.aprendoiasantiago.service.UbicacionService
 import com.aprendoiasantiago.ui.theme.AprendoIASantiagoTheme
 import com.aprendoiasantiago.viewmodel.AprendoIaViewModelFactory
 import com.aprendoiasantiago.viewmodel.EscanerViewModel
+import com.aprendoiasantiago.viewmodel.NotificacionesViewModel
 import com.aprendoiasantiago.viewmodel.PerfilViewModel
 import com.aprendoiasantiago.viewmodel.PuntosViewModel
 import com.aprendoiasantiago.viewmodel.SesionViewModel
@@ -168,11 +169,15 @@ class MainActivity : ComponentActivity() {
                 val sesionViewModel: SesionViewModel =
                     viewModel(factory = fabrica)
 
+                val notificacionesViewModel: NotificacionesViewModel =
+                    viewModel(factory = fabrica)
+
                 AppNavigation(
                     puntosViewModel = puntosViewModel,
                     perfilViewModel = perfilViewModel,
                     escanerViewModel = escanerViewModel,
                     sesionViewModel = sesionViewModel,
+                    notificacionesViewModel = notificacionesViewModel,
                     userPreferencesRepository = userPreferencesRepository,
                     windowSizeClass =
                         androidx.compose.material3.windowsizeclass

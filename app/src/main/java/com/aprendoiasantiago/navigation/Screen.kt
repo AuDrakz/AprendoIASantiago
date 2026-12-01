@@ -22,6 +22,8 @@ sealed class Screen(val route: String) {
 
     data object EditarPerfil : Screen("editar_perfil")
 
+    data object Notificaciones : Screen("notificaciones")
+
     // --- Vistas por rol (Administrador y Creador de Contenido) ---
 
     data object GestionPuntos : Screen("gestion_puntos")

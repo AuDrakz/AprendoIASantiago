@@ -13,6 +13,7 @@ object RetrofitClient {
     // "localhost" no sirve: dentro del emulador o del teléfono es el propio aparato.
     private val URL_PUNTOS = BuildConfig.BASE_URL_PUNTOS
     private val URL_JUGADORES = BuildConfig.BASE_URL_JUGADORES
+    private val URL_NOTIFICACIONES = BuildConfig.BASE_URL_NOTIFICACIONES
 
     private const val URL_PHOTON = "https://photon.komoot.io/"
     private val clienteHttp by lazy {
@@ -31,5 +32,6 @@ object RetrofitClient {
 
     val puntoApi: PuntoApi by lazy { crear(URL_PUNTOS).create(PuntoApi::class.java) }
     val jugadorApi: JugadorApi by lazy { crear(URL_JUGADORES).create(JugadorApi::class.java) }
+    val notificacionApi: NotificacionApi by lazy { crear(URL_NOTIFICACIONES).create(NotificacionApi::class.java) }
     val photonService: RetrofitService by lazy { crear(URL_PHOTON).create(RetrofitService::class.java) }
 }
