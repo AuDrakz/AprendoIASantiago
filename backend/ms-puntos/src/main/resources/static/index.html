@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Aprendo IA - Puntos</title>
+    <style>
+        :root{--bg:#0f1115;--card:#171a21;--line:#262b36;--tx:#e8eaf0;--mut:#8b93a7;--ac:#6ea8fe;--ac2:#7fdc9a;--warn:#ffb86b}
+        *{box-sizing:border-box}
+        body{margin:0;font-family:system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--tx)}
+        header{padding:28px 32px 0;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#151a26,#0f1115)}
+        h1{margin:0 0 4px;font-size:26px}
+        .sub{color:var(--mut);margin:0 0 18px;font-size:14px}
+        nav{display:flex;gap:6px;flex-wrap:wrap}
+        nav a{color:var(--mut);text-decoration:none;padding:10px 16px;border-radius:10px 10px 0 0;font-size:14px;border:1px solid transparent;border-bottom:none}
+        nav a:hover{color:var(--tx)}
+        nav a.on{color:var(--tx);background:var(--card);border-color:var(--line)}
+        main{padding:24px 32px;max-width:1200px;margin:0 auto}
+        .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:22px}
+        .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+        .stat b{display:block;font-size:28px;margin-top:4px}
+        .stat span{color:var(--mut);font-size:13px}
+        .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+        .bar{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);font-size:14px}
+        #estado{color:var(--ac2)} #estado.err{color:#ff8a80}
+        .bar a{color:var(--ac);text-decoration:none;font-size:13px}
+        table{border-collapse:collapse;width:100%}
+        th,td{text-align:left;padding:12px 18px;font-size:14px}
+        th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;background:#13161d}
+        tr+tr td{border-top:1px solid var(--line)}
+        tbody tr:hover{background:#1b2030}
+        .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+        .pts{background:#1c2b22;color:var(--ac2)}
+        .wrap{overflow-x:auto}
+        code{color:var(--mut);font-size:13px}
+        @media(max-width:700px){header,main{padding-left:16px;padding-right:16px}}
+    </style>
+</head>
+<body>
+<header>
+    <h1>Aprendo IA Jugando en Santiago</h1>
+    <p class="sub">Panel de demostración en vivo</p>
+    <nav>
+        <a class="on" href="/">Puntos</a>
+        <a id="nj" href="#">Jugadores</a>
+        <a id="nr" href="#">Ranking</a>
+        <a href="/h2-console" target="_blank">Base de datos</a>
+    </nav>
+</header>
+<main>
+    <div class="stats">
+        <div class="stat"><span>Puntos por descubrir</span><b id="s1">-</b></div>
+        <div class="stat"><span>Puntos de recompensa en juego</span><b id="s2">-</b></div>
+        <div class="stat"><span>Conceptos de IA distintos</span><b id="s3">-</b></div>
+    </div>
+    <div class="panel">
+        <div class="bar"><span id="estado">Conectando...</span><a href="/api/puntos" target="_blank">Ver JSON</a></div>
+        <div class="wrap">
+            <table>
+                <thead><tr><th>ID</th><th>Lugar</th><th>Concepto de IA</th><th>Codigo QR</th><th>Puntos</th><th>Ubicacion</th></tr></thead>
+                <tbody id="filas"></tbody>
+            </table>
+        </div>
+    </div>
+</main>
+<script>
+    var h = location.hostname;
+    document.getElementById('nj').href = 'http://' + h + ':8082/';
+    document.getElementById('nr').href = 'http://' + h + ':8082/#ranking';
+    function celda(tr, v, cls) {
+      var td = document.createElement('td');
+      if (cls) { var s = document.createElement('span'); s.className = cls; s.textContent = v; td.appendChild(s); }
+      else td.textContent = v;
+      tr.appendChild(td);
+    }
+    async function cargar() {
+      var estado = document.getElementById('estado');
+      try {
+        var r = await fetch('/api/puntos');
+        if (!r.ok) throw new Error('http ' + r.status);
+        var datos = await r.json();
+        var filas = document.getElementById('filas');
+        filas.replaceChildren();
+        datos.forEach(function (p) {
+          var tr = document.createElement('tr');
+          celda(tr, p.id);
+          celda(tr, p.titulo);
+          celda(tr, p.conceptoIA);
+          var td = document.createElement('td'); var c = document.createElement('code'); c.textContent = p.codigoQR; td.appendChild(c); tr.appendChild(td);
+          celda(tr, '+' + p.puntosRecompensa, 'badge pts');
+          celda(tr, Number(p.latitud).toFixed(4) + ', ' + Number(p.longitud).toFixed(4));
+          filas.appendChild(tr);
+        });
+        document.getElementById('s1').textContent = datos.length;
+        document.getElementById('s2').textContent = datos.reduce(function (a, p) { return a + (p.puntosRecompensa || 0); }, 0);
+        document.getElementById('s3').textContent = new Set(datos.map(function (p) { return p.conceptoIA; })).size;
+        estado.className = '';
+        estado.textContent = 'En vivo - actualizado ' + new Date().toLocaleTimeString();
+      } catch (e) {
+        estado.className = 'err';
+        estado.textContent = 'Reconectando con ms-puntos...';
+      }
+    }
+    cargar();
+    setInterval(cargar, 2000);
+</script>
+</body>
+</html>
