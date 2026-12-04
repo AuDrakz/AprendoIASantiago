@@ -5,7 +5,7 @@ Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC, sección 006.
 
 Los estudiantes recorren puntos turísticos de Santiago, escanean un código QR en cada
 lugar, ven una cápsula de video sobre un concepto de inteligencia artificial y suman
-puntos en un ranking. La app consume dos microservicios propios (Spring Boot) y una
+puntos en un ranking. La app consume tres microservicios propios (Spring Boot) y una
 API externa de búsqueda de direcciones (Photon).
 
 ## Equipo
@@ -28,15 +28,21 @@ caché local y Navigation Compose con diseño adaptable (barra inferior / riel l
 
 | Rol | Qué puede hacer |
 | --- | --- |
-| **Cliente** | Se registra, inicia sesión, ve los puntos en lista y mapa, escanea el QR, ve la cápsula de video, toma una selfie (bonus), edita su perfil y ve el ranking. |
-| **Creador de Contenido** | Gestiona puntos de interés y sus cápsulas (crear, editar, eliminar). |
-| **Administrador** | Lo anterior, más la gestión de jugadores (editar y eliminar clientes). |
+| **Cliente** | Se registra, inicia sesión, ve los puntos en lista y mapa, escanea el QR, ve la cápsula de video, toma una selfie (bonus), edita su perfil, ve el ranking y recibe notificaciones. |
+| **Creador de Contenido** | Gestiona puntos de interés y sus cápsulas (crear, editar, eliminar) y recibe sus notificaciones. |
+| **Administrador** | Lo anterior, más la gestión de jugadores (editar y eliminar clientes) y el envío de mensajes, anuncios y alertas al resto de los usuarios. |
 
 **Reglas del juego**
 
 - Cada visita exige estar a **50 m o menos** del punto, medido con la ubicación del teléfono.
 - Cada punto visitado suma **10 puntos**; la selfie de validación suma **100** extra.
 - Un punto no se puede visitar dos veces con el mismo jugador.
+
+**Notificaciones**
+
+- Cada rol ve sus propias notificaciones en una pantalla dedicada.
+- El administrador envía **mensajes**, **anuncios** o **alertas** a todos, solo a clientes, solo a creadores, solo a administradores o a una persona.
+- Cada usuario puede marcar una notificación como leída; solo quien la envió puede eliminarla. Puede tener fecha de expiración.
 
 **Cuentas de prueba** (se crean al abrir la app por primera vez; el login acepta nombre, alias o correo)
 
@@ -63,6 +69,7 @@ ViewModel. Room guarda una copia local y los microservicios son la fuente compar
 | `PerfilViewModel` | Perfil, edición y ranking | Perfil del usuario y ranking. |
 | `EscanerViewModel` | Escáner QR | Validación del QR y registro de visitas. |
 | `SesionViewModel` | Acceso, registro y gestión de jugadores | Sesión, registro y CRUD de jugadores. |
+| `NotificacionesViewModel` | Notificaciones | Lista, lectura, borrado y envío de notificaciones. |
 
 Cada ViewModel expone un `EstadoRed` con el estado de carga y el último error de red
 (sin conexión, tiempo agotado, conflicto, servicio no disponible, etc.).
@@ -83,10 +90,13 @@ AprendoIASantiago/
 │   └── ui/             Pantallas, componentes y tema
 ├── app/src/test/       Pruebas unitarias de la app (MockK + coroutines-test)
 ├── backend/
-│   ├── ms-puntos/      Microservicio de puntos de interés (puerto 8081)
-│   └── ms-jugadores/   Microservicio de jugadores, visitas y ranking (puerto 8082)
+│   ├── ms-puntos/          Microservicio de puntos de interés (puerto 8081)
+│   ├── ms-jugadores/       Microservicio de jugadores, visitas y ranking (puerto 8082)
+│   └── ms-notificaciones/  Microservicio de notificaciones (puerto 8083)
 ├── release/            APK firmado
-└── docs/capturas/      Capturas de la documentación
+├── docs/capturas/      Capturas de la documentación
+├── INICIAR.bat         Levanta el proyecto con un clic
+└── DETENER.bat         Detiene el proyecto
 ```
 
 ## 2. Microservicios (Spring Boot)
@@ -98,15 +108,14 @@ tiene su propia base de datos y se despliega por separado.
 | --- | --- | --- |
 | `ms-puntos` | 8081 | Catálogo de puntos de interés (CRUD) |
 | `ms-jugadores` | 8082 | Jugadores, visitas y ranking. Consulta a `ms-puntos` la recompensa de cada punto. |
+| `ms-notificaciones` | 8083 | Mensajes, anuncios y alertas por rol. Consulta a `ms-jugadores` para validar que quien envía sea administrador y que el destinatario exista. |
 
-**Ejecutar** (desde la carpeta `backend/`, requiere JDK 17+ y Maven; en dos terminales distintas):
+**Ejecutar:** `INICIAR.bat` levanta `ms-puntos` y `ms-jugadores` (ver sección 7).
+`ms-notificaciones` se inicia aparte, desde la carpeta `backend/ms-notificaciones`:
 
 ```bash
-cd ms-puntos    && mvn spring-boot:run     # http://localhost:8081
-cd ms-jugadores && mvn spring-boot:run     # http://localhost:8082
+mvn spring-boot:run     # http://localhost:8083
 ```
-
-Para registrar visitas deben estar corriendo **ambos** servicios.
 
 **Endpoints principales**
 
@@ -118,6 +127,10 @@ Para registrar visitas deben estar corriendo **ambos** servicios.
 | ms-jugadores | `GET/POST /api/jugadores` · `GET/PUT/DELETE /api/jugadores/{id}` | CRUD de jugadores | 200, 201, 204, 400, 404, 409 |
 | ms-jugadores | `POST /api/jugadores/{id}/visitas` | Registra visita (`{"puntoId": 1}`) y suma puntos | 201, 404, 409 (ya visitado), 503 (ms-puntos caído) |
 | ms-jugadores | `GET /api/ranking` | Ranking ordenado por puntos | 200 |
+| ms-notificaciones | `GET /api/notificaciones?jugadorId=&rol=` | Notificaciones visibles para ese usuario según su rol | 200 |
+| ms-notificaciones | `POST /api/notificaciones` | Envía un mensaje, anuncio o alerta (tipo `MENSAJE`, `ANUNCIO` o `ALERTA`; audiencia `TODOS`, `CLIENTES`, `CREADORES`, `ADMINS` o `INDIVIDUAL`). Solo un administrador puede enviar. | 201, 400, 403, 404, 503 |
+| ms-notificaciones | `POST /api/notificaciones/{id}/leida?jugadorId=` | Marca como leída | 204, 404 |
+| ms-notificaciones | `DELETE /api/notificaciones/{id}?jugadorId=` | Elimina (solo quien la envió) | 204, 403, 404 |
 
 Los errores siempre son JSON: `{ "estado": 400, "mensaje": "...", "detalles": ["campo: motivo"] }`.
 La documentación completa de endpoints y las decisiones de diseño están en [`backend/README.md`](backend/README.md).
@@ -136,15 +149,13 @@ microservicios con Room:
 | Eliminar punto | `DELETE /api/puntos/{id}` | Borra el punto, sus visitas y sus selfies. |
 | Abrir la app | `GET /api/puntos` y `GET /api/ranking` | Sincroniza la caché local. |
 | Escanear un QR válido | `POST /api/jugadores/{id}/visitas` | Guarda la visita local y refresca el ranking. Si el backend no responde, la visita local se mantiene. |
+| Abrir notificaciones | `GET /api/notificaciones` | Muestra las notificaciones del rol del usuario. |
+| Enviar notificación (Administrador) | `POST /api/notificaciones` | Llega a los usuarios de la audiencia elegida. |
+| Marcar leída / eliminar | `POST .../leida` · `DELETE /api/notificaciones/{id}` | Actualiza la lista del usuario. |
 
 Las URL base salen de `BuildConfig` (`app/build.gradle.kts`): `10.0.2.2` en el emulador.
-Para un teléfono físico, agrega en `local.properties` (archivo que no se sube a git):
-
-```properties
-backend.host=192.168.1.50
-```
-
-con la IP del PC en la misma red wifi.
+Con un teléfono físico, `INICIAR.bat` detecta la IP del PC y la escribe sola en
+`local.properties` (archivo que no se sube a git).
 
 ## 4. API externa con Retrofit (Photon)
 
@@ -161,7 +172,7 @@ vez de cerrar la app.
 
 | Componente | Herramientas | Cobertura medida |
 | --- | --- | --- |
-| App (ViewModels, repositorio, API externa, mappers y utilidades) | JUnit 4, MockK, kotlinx-coroutines-test, JaCoCo | **99,7 % de líneas**, 96,7 % de instrucciones, 92,9 % de ramas |
+| App (ViewModels, repositorio, API externa, mappers y utilidades) | JUnit 4, MockK, kotlinx-coroutines-test, JaCoCo | **90,5 % de líneas**, 86 % de instrucciones, 84 % de ramas |
 | `ms-puntos` | JUnit 5, Mockito, MockMvc, JaCoCo | 84,3 % de instrucciones |
 | `ms-jugadores` | JUnit 5, Mockito, MockMvc, `MockRestServiceServer`, JaCoCo | 86,5 % de instrucciones |
 
@@ -208,17 +219,38 @@ gradlew assembleRelease
 apksigner verify --verbose release/AprendoIASantiago-release.apk
 ```
 
-![Verificación del APK firmado](docs/capturas/apk-firmado.png)
+![Verificación del APK firmado](docs/capturas/apk-firmada.png)
 
 ![Contenido del keystore](docs/capturas/jks.png)
 
-## 7. Cómo probar el proyecto completo
+## 7. Cómo ejecutar el proyecto completo
 
-1. Levantar `ms-puntos` y `ms-jugadores` (sección 2).
-2. Abrir el proyecto en Android Studio y ejecutarlo en un emulador (o instalar el APK de `release/`).
-3. Iniciar sesión como Cliente (o registrarse) y escanear `QR_LAMONEDA_01`. El emulador debe
-   tener la ubicación simulada a menos de 50 m del punto.
-4. Comprobar los puntos del jugador en el backend: `GET http://localhost:8082/api/ranking`.
+**Requisitos (Windows)**
+
+- Android Studio instalado (incluye `adb`).
+- Un JDK 17 o superior. Si falta, `INICIAR.bat` indica el comando para instalarlo.
+- Maven: si no hay uno instalado, `INICIAR.bat` descarga uno portátil la primera vez.
+- Celular con **Depuración USB** activada, conectado por cable y al **mismo wifi** que el PC.
+
+**Pasos**
+
+1. Conecta el celular por USB y acepta el aviso de depuración en su pantalla.
+2. Haz doble clic en **`INICIAR.bat`**. El script hace todo solo:
+    1. Abre los puertos 8081 y 8082 en el firewall (si se ejecuta como administrador).
+    2. Busca el celular por USB.
+    3. Detecta la IP del PC y la guarda en `local.properties`.
+    4. Levanta `ms-puntos` y `ms-jugadores`.
+    5. Comprueba que el celular llegue al backend.
+    6. Compila e instala la app, le da los permisos y la abre.
+    7. Abre el panel web de `ms-puntos` en el navegador (`http://localhost:8081/`).
+3. Entra con `Admin` y contraseña `123`.
+4. Para registrar una visita, escanea `QR_LAMONEDA_01` a menos de 50 m del punto (o simula la ubicación).
+5. Comprueba los puntos en el backend: `GET http://localhost:8082/api/ranking`.
+6. Para usar las notificaciones, inicia además `ms-notificaciones` (sección 2).
+7. Para cerrar todo, haz doble clic en **`DETENER.bat`**: detiene `ms-puntos` y `ms-jugadores`, cierra la vista del celular y quita la conexión con el celular.
+
+También se puede instalar directamente el APK de `release/`, pero los microservicios
+deben estar corriendo para registrar visitas y recibir notificaciones.
 
 ## 8. Gestión del proyecto
 
