@@ -37,7 +37,7 @@ if ($Modo -eq 'ip') {
 if ($Modo -eq 'probar') {
   $f = Join-Path $PSScriptRoot 'local.properties'
   $ip = ((Get-Content $f) | Where-Object { $_ -match '^backend\.host=' }) -replace '^backend\.host=', ''
-  foreach ($puerto in 8081, 8082) {
+  foreach ($puerto in 8080) {
     $cmd = 'printf ''GET / HTTP/1.0\r\n\r\n'' | toybox nc -w 4 ' + $ip + ' ' + $puerto
     $r = & $Adb shell $cmd 2>&1 | Out-String
     if ($r -match 'not found|unknown command|applet') {

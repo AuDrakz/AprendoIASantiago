@@ -34,9 +34,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // URLs base de los microservicios Spring Boot (deben terminar en "/")
-        buildConfigField("String", "BASE_URL_PUNTOS", "\"http://$backendHost:8081/\"")
-        buildConfigField("String", "BASE_URL_JUGADORES", "\"http://$backendHost:8082/\"")
-        buildConfigField("String", "BASE_URL_NOTIFICACIONES", "\"http://$backendHost:8083/\"")
+        buildConfigField("String", "BASE_URL_PUNTOS", "\"http://$backendHost:8080/\"")
+        buildConfigField("String", "BASE_URL_JUGADORES", "\"http://$backendHost:8080/\"")
+        buildConfigField("String", "BASE_URL_NOTIFICACIONES", "\"http://$backendHost:8080/\"")
     }
 
     signingConfigs {

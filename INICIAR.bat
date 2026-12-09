@@ -67,7 +67,7 @@ rem ---------- Firewall ----------
 echo [1/6] Configurando el firewall...
 if "%ESADMIN%"=="1" (
   netsh advfirewall firewall delete rule name="AprendoIA" >nul 2>&1
-  netsh advfirewall firewall add rule name="AprendoIA" dir=in action=allow protocol=TCP localport=8081-8082 profile=any >nul
+  netsh advfirewall firewall add rule name="AprendoIA" dir=in action=allow protocol=TCP localport=8080-8083,8761 profile=any >nul
   echo     Puertos abiertos.
 ) else (
   echo     Sin permisos de administrador. Si Windows pregunta por Java, marca redes privadas y publicas y pulsa Permitir acceso.
@@ -101,12 +101,20 @@ if errorlevel 1 (
 
 rem ---------- Backend ----------
 echo [4/6] Iniciando microservicios...
+call :iniciar eureka-server 8761
+call :esperar 8761
 call :iniciar ms-puntos 8081
 call :iniciar ms-jugadores 8082
+call :iniciar ms-notificaciones 8083
+call :iniciar api-gateway 8080
 echo     Esperando a que respondan. La primera vez tarda por las descargas de Maven...
 call :esperar 8081
 if errorlevel 1 goto fallo_backend
 call :esperar 8082
+if errorlevel 1 goto fallo_backend
+call :esperar 8083
+if errorlevel 1 goto fallo_backend
+call :esperar 8080
 if errorlevel 1 goto fallo_backend
 echo     Backend listo.
 
