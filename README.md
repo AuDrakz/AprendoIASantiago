@@ -5,8 +5,8 @@ Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC, sección 006.
 
 Los estudiantes recorren puntos turísticos de Santiago, escanean un código QR en cada
 lugar, ven una cápsula de video sobre un concepto de inteligencia artificial y suman
-puntos en un ranking. La app consume tres microservicios propios (Spring Boot) y una
-API externa de búsqueda de direcciones (Photon).
+puntos en un ranking. La app consume tres microservicios propios (Spring Boot) a través
+de un **API Gateway** con **Eureka**, y una API externa de búsqueda de direcciones (Photon).
 
 ## Equipo
 
@@ -90,6 +90,8 @@ AprendoIASantiago/
 │   └── ui/             Pantallas, componentes y tema
 ├── app/src/test/       Pruebas unitarias de la app (MockK + coroutines-test)
 ├── backend/
+│   ├── eureka-server/      Registro de servicios Eureka (puerto 8761)
+│   ├── api-gateway/        API Gateway, puerta de entrada (puerto 8080)
 │   ├── ms-puntos/          Microservicio de puntos de interés (puerto 8081)
 │   ├── ms-jugadores/       Microservicio de jugadores, visitas y ranking (puerto 8082)
 │   └── ms-notificaciones/  Microservicio de notificaciones (puerto 8083)
@@ -101,23 +103,54 @@ AprendoIASantiago/
 
 ## 2. Microservicios (Spring Boot)
 
-Java 17, Spring Boot 3.5, Maven, Spring Data JPA y H2 en archivo. Cada microservicio
-tiene su propia base de datos y se despliega por separado.
+Java 17, Spring Boot 3.5, Spring Cloud 2025.0, Maven, Spring Data JPA y H2 en archivo.
+Cada microservicio tiene su propia base de datos y se despliega por separado.
 
-| Microservicio | Puerto | Responsabilidad |
+| Servicio | Puerto | Responsabilidad |
 | --- | --- | --- |
+| `eureka-server` | 8761 | Registro de servicios: cada microservicio se registra con su nombre. Panel en `http://localhost:8761`. |
+| `api-gateway` | 8080 | Única puerta de entrada. La app llama solo a este puerto y el gateway reparte cada petición al microservicio correcto. |
 | `ms-puntos` | 8081 | Catálogo de puntos de interés (CRUD) |
 | `ms-jugadores` | 8082 | Jugadores, visitas y ranking. Consulta a `ms-puntos` la recompensa de cada punto. |
 | `ms-notificaciones` | 8083 | Mensajes, anuncios y alertas por rol. Consulta a `ms-jugadores` para validar que quien envía sea administrador y que el destinatario exista. |
 
-**Ejecutar:** `INICIAR.bat` levanta `ms-puntos` y `ms-jugadores` (ver sección 7).
-`ms-notificaciones` se inicia aparte, desde la carpeta `backend/ms-notificaciones`:
+### Eureka y API Gateway
 
-```bash
-mvn spring-boot:run     # http://localhost:8083
+```
+App móvil → api-gateway (8080) → ms-puntos / ms-jugadores / ms-notificaciones
+                  ↑                         ↑
+                  └──── eureka-server (8761) ────┘
 ```
 
-**Endpoints principales**
+Rutas del gateway (`backend/api-gateway/src/main/resources/application.yml`):
+
+| Ruta | Microservicio destino |
+| --- | --- |
+| `/api/puntos/**` | `ms-puntos` |
+| `/api/jugadores/**` y `/api/ranking` | `ms-jugadores` |
+| `/api/notificaciones/**` | `ms-notificaciones` |
+
+Los microservicios se llaman entre sí por nombre y no por puerto: `ms-jugadores` usa
+`http://ms-puntos` y `ms-notificaciones` usa `http://ms-jugadores`. Eureka resuelve el nombre
+a la dirección real.
+
+**Orden de arranque** (cada servicio en su propia terminal, desde su carpeta en `backend/`):
+
+```bash
+cd backend/eureka-server      && mvn spring-boot:run     # 1º  http://localhost:8761
+cd backend/ms-puntos          && mvn spring-boot:run     # 2º  http://localhost:8081
+cd backend/ms-jugadores       && mvn spring-boot:run     # 3º  http://localhost:8082
+cd backend/ms-notificaciones  && mvn spring-boot:run     # 4º  http://localhost:8083
+cd backend/api-gateway        && mvn spring-boot:run     # 5º  http://localhost:8080
+```
+
+`INICIAR.bat` hace todo esto solo (ver sección 7). Para comprobar que están activos,
+abre `http://localhost:8761`: deben aparecer `MS-PUNTOS`, `MS-JUGADORES`, `MS-NOTIFICACIONES`
+y `API-GATEWAY` en estado `UP`.
+
+### Endpoints propios
+
+Se consumen desde la app a través del gateway (`http://IP_DEL_PC:8080`).
 
 | Servicio | Método y ruta | Descripción | Respuestas |
 | --- | --- | --- | --- |
@@ -127,13 +160,19 @@ mvn spring-boot:run     # http://localhost:8083
 | ms-jugadores | `GET/POST /api/jugadores` · `GET/PUT/DELETE /api/jugadores/{id}` | CRUD de jugadores | 200, 201, 204, 400, 404, 409 |
 | ms-jugadores | `POST /api/jugadores/{id}/visitas` | Registra visita (`{"puntoId": 1}`) y suma puntos | 201, 404, 409 (ya visitado), 503 (ms-puntos caído) |
 | ms-jugadores | `GET /api/ranking` | Ranking ordenado por puntos | 200 |
-| ms-notificaciones | `GET /api/notificaciones?jugadorId=&rol=` | Notificaciones visibles para ese usuario según su rol | 200 |
+| ms-notificaciones | `GET /api/notificaciones?jugadorId=&rol=` | Notificaciones visibles para ese usuario según su rol (`CLIENTE`, `GENERADOR` o `ADMINISTRADOR`) | 200 |
 | ms-notificaciones | `POST /api/notificaciones` | Envía un mensaje, anuncio o alerta (tipo `MENSAJE`, `ANUNCIO` o `ALERTA`; audiencia `TODOS`, `CLIENTES`, `CREADORES`, `ADMINS` o `INDIVIDUAL`). Solo un administrador puede enviar. | 201, 400, 403, 404, 503 |
 | ms-notificaciones | `POST /api/notificaciones/{id}/leida?jugadorId=` | Marca como leída | 204, 404 |
 | ms-notificaciones | `DELETE /api/notificaciones/{id}?jugadorId=` | Elimina (solo quien la envió) | 204, 403, 404 |
 
 Los errores siempre son JSON: `{ "estado": 400, "mensaje": "...", "detalles": ["campo: motivo"] }`.
 La documentación completa de endpoints y las decisiones de diseño están en [`backend/README.md`](backend/README.md).
+
+### Endpoint externo
+
+| API | Método y ruta | Uso |
+| --- | --- | --- |
+| [Photon](https://photon.komoot.io/) (OpenStreetMap) | `GET https://photon.komoot.io/api/?q=...` | Búsqueda de direcciones al crear o editar un punto |
 
 ## 3. Integración de la app con los microservicios (CRUD)
 
@@ -153,9 +192,9 @@ microservicios con Room:
 | Enviar notificación (Administrador) | `POST /api/notificaciones` | Llega a los usuarios de la audiencia elegida. |
 | Marcar leída / eliminar | `POST .../leida` · `DELETE /api/notificaciones/{id}` | Actualiza la lista del usuario. |
 
-Las URL base salen de `BuildConfig` (`app/build.gradle.kts`): `10.0.2.2` en el emulador.
-Con un teléfono físico, `INICIAR.bat` detecta la IP del PC y la escribe sola en
-`local.properties` (archivo que no se sube a git).
+Todas las llamadas van al **API Gateway (puerto 8080)**. Las URL base salen de `BuildConfig`
+(`app/build.gradle.kts`): `10.0.2.2` en el emulador. Con un teléfono físico, `INICIAR.bat`
+detecta la IP del PC y la escribe sola en `local.properties` (archivo que no se sube a git).
 
 ## 4. API externa con Retrofit (Photon)
 
@@ -236,25 +275,30 @@ apksigner verify --verbose release/AprendoIASantiago-release.apk
 
 1. Conecta el celular por USB y acepta el aviso de depuración en su pantalla.
 2. Haz doble clic en **`INICIAR.bat`**. El script hace todo solo:
-    1. Abre los puertos 8081 y 8082 en el firewall (si se ejecuta como administrador).
+    1. Abre los puertos 8080 a 8083 y 8761 en el firewall (si se ejecuta como administrador).
     2. Busca el celular por USB.
     3. Detecta la IP del PC y la guarda en `local.properties`.
-    4. Levanta `ms-puntos` y `ms-jugadores`.
-    5. Comprueba que el celular llegue al backend.
+    4. Levanta `eureka-server`, `ms-puntos`, `ms-jugadores`, `ms-notificaciones` y `api-gateway`.
+    5. Comprueba que el celular llegue al backend por el puerto 8080.
     6. Compila e instala la app, le da los permisos y la abre.
     7. Abre el panel web de `ms-puntos` en el navegador (`http://localhost:8081/`).
-3. Entra con `Admin` y contraseña `123`.
-4. Para registrar una visita, escanea `QR_LAMONEDA_01` a menos de 50 m del punto (o simula la ubicación).
-5. Comprueba los puntos en el backend: `GET http://localhost:8082/api/ranking`.
-6. Para usar las notificaciones, inicia además `ms-notificaciones` (sección 2).
-7. Para cerrar todo, haz doble clic en **`DETENER.bat`**: detiene `ms-puntos` y `ms-jugadores`, cierra la vista del celular y quita la conexión con el celular.
+3. Comprueba en `http://localhost:8761` que los 4 servicios estén en `UP`.
+4. Entra a la app con `Admin` y contraseña `123`.
+5. Para registrar una visita, escanea `QR_LAMONEDA_01` a menos de 50 m del punto (o simula la ubicación).
+6. Comprueba los datos en el backend por el gateway: `GET http://localhost:8080/api/ranking`.
+7. Para cerrar todo, haz doble clic en **`DETENER.bat`**: detiene Eureka, el gateway y los 3 microservicios, cierra la vista del celular y quita la conexión con el celular.
+
+**Sin celular:** levanta el backend con los comandos de la sección 2 (en orden) y abre la app
+desde Android Studio en el emulador.
 
 También se puede instalar directamente el APK de `release/`, pero los microservicios
 deben estar corriendo para registrar visitas y recibir notificaciones.
 
-## 8. Gestión del proyecto
+## 8. Gestión del proyecto y trabajo colaborativo
 
 - **GitHub:** flujo con ramas `feature/*` y pull request a `master`. Commits pequeños con
   prefijos `feat`, `test`, `build` y `docs`.
+- **Commits por persona:** <https://github.com/AuDrakz/AprendoIASantiago/graphs/contributors>
+  (también con `git shortlog -sn`).
 - **Trello:** tablero con las tareas repartidas por integrante, enlazado al inicio de este
   documento.
